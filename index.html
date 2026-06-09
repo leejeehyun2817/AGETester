@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:sans-serif;background:#f9f9f9;padding:16px;}
+h2{font-size:18px;font-weight:600;color:#222;margin-bottom:4px;}
+.sub{font-size:13px;color:#666;margin-bottom:12px;line-height:1.5;}
+.prog-bar{height:5px;background:#ddd;border-radius:3px;margin-bottom:6px;}
+.prog-fill{height:100%;border-radius:3px;background:#378ADD;transition:width 0.3s;}
+.ans-cnt{font-size:12px;color:#888;margin-bottom:14px;}
+.sec{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;}
+.q-lbl{font-size:14px;font-weight:600;color:#222;margin-bottom:10px;display:block;line-height:1.5;}
+.opts{display:flex;flex-direction:column;gap:8px;}
+.opt-btn{
+  font-size:14px;padding:12px 14px;border-radius:8px;
+  border:1px solid #ccc;background:#f0f0f0;color:#333;
+  cursor:pointer;text-align:left;line-height:1.4;width:100%;
+  transition:background 0.2s, border-color 0.2s;
+}
+.opt-btn.sel{
+  background:#FFF176 !important;
+  border:2px solid #F9A825 !important;
+  color:#5D3A00 !important;
+  font-weight:700 !important;
+}
+.result-box{border:1px solid #ddd;border-radius:12px;padding:24px 16px;margin-top:20px;background:#fff;text-align:center;}
+.r-label{font-size:13px;color:#888;margin-bottom:8px;}
+.r-age{font-size:80px;font-weight:700;color:#222;line-height:1;}
+.r-unit{font-size:26px;color:#666;margin-left:4px;}
+.r-dash{font-size:52px;font-weight:400;color:#aaa;}
+.score-row{display:flex;justify-content:center;gap:32px;margin-top:16px;}
+.sc-item{text-align:center;}
+.sc-num{font-size:22px;font-weight:600;}
+.sc-desc{font-size:12px;color:#888;margin-top:2px;}
+.reset-btn{margin-top:14px;font-size:13px;color:#666;background:#f0f0f0;border:1px solid #ccc;border-radius:8px;padding:10px 20px;cursor:pointer;width:100%;}
+.r-msg{font-size:13px;color:#555;margin-top:10px;line-height:1.6;}
+.r-pending{font-size:13px;color:#aaa;margin-top:8px;}
+</style>
+</head>
+<body>
+<h2>나의 예상 수명 계산기</h2>
+<p class="sub">각 항목을 선택하면 예상 수명이 자동 계산됩니다. 기준: 82세</p>
+<div class="prog-bar"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+<div class="ans-cnt" id="acnt">0 / 16 항목 선택됨</div>
+<div id="qs"></div>
+<div class="result-box">
+  <div class="r-label">예상 수명</div>
+  <div id="rage-wrap"><span class="r-dash">—</span></div>
+  <div class="score-row">
+    <div class="sc-item">
+      <div class="sc-num" id="sdisp" style="color:#888;">0점</div>
+      <div class="sc-desc">점수 합계</div>
+    </div>
+    <div class="sc-item">
+      <div class="sc-num" style="color:#888;">82세</div>
+      <div class="sc-desc">기준 나이</div>
+    </div>
+  </div>
+  <p class="r-msg" id="rmsg"></p>
+  <p class="r-pending" id="rpending">모든 항목을 선택하면 결과가 나타납니다.</p>
+  <button class="reset-btn" onclick="resetAll()">다시 계산하기</button>
+</div>
+
+<script>
+const qs=[
+  {id:1,label:"1. 성별",opts:[{t:"남성",v:-3},{t:"여성",v:3}]},
+  {id:2,label:"2. 거주 도시 규모",opts:[{t:"2백만명 이상 대도시",v:-2},{t:"1만명 이하 소도시·농촌",v:2},{t:"해당 없음",v:0}]},
+  {id:3,label:"3. 조부모 장수 여부",opts:[{t:"조부모 1명이 85세까지 생존",v:2},{t:"조부모 4명 모두 80세까지 생존",v:6},{t:"해당 없음",v:0}]},
+  {id:4,label:"4. 부모 조기 사망 (뇌졸중/심장마비)",opts:[{t:"부모가 50세 이전에 사망",v:-4},{t:"해당 없음",v:0}]},
+  {id:5,label:"5. 가족 중 조기 암/심장병",opts:[{t:"부모·형제·누이가 50세 이하 발병",v:-3},{t:"해당 없음",v:0}]},
+  {id:6,label:"6. 65세 이상이고 현재 일하는가",opts:[{t:"65세 이상이고 일하고 있다",v:3},{t:"해당 없음",v:0}]},
+  {id:7,label:"7. 배우자 동거 여부",opts:[
+    {t:"배우자와 함께 살고 있다",v:5},
+    {t:"25세 이후 홀로 지낸 기간 약 10년",v:-1},
+    {t:"25세 이후 홀로 지낸 기간 약 20년",v:-2},
+    {t:"25세 이후 홀로 지낸 기간 약 30년 이상",v:-3}
+  ]},
+  {id:8,label:"8. 일상 활동량",opts:[{t:"많이 움직이지 않는 편",v:-1},{t:"많이 움직이는 편",v:3}]},
+  {id:9,label:"9. 운동 빈도 (주간)",opts:[{t:"주 5회 이상",v:4},{t:"주 2~3회",v:2},{t:"거의 안 한다",v:0}]},
+  {id:10,label:"10. 성격 유형",opts:[{t:"경쟁적·공격적이고 쉽게 화를 낸다",v:-3},{t:"해당 없음",v:0}]},
+  {id:11,label:"11. 평소 마음 상태",opts:[{t:"편안히 생각하고 살 수 있다",v:3},{t:"해당 없음",v:0}]},
+  {id:12,label:"12. 현재 행복감",opts:[{t:"행복하다고 느낀다",v:1},{t:"보통이다",v:0},{t:"불행하다고 느낀다",v:-2}]},
+  {id:13,label:"13. 작년 교통위반 벌칙금",opts:[{t:"벌칙금을 물었다",v:-1},{t:"해당 없음",v:0}]},
+  {id:14,label:"14. 흡연량",opts:[{t:"하루 2갑 이상",v:-8},{t:"하루 1~2갑",v:-6},{t:"하루 반갑~1갑",v:-3},{t:"비흡연",v:0}]},
+  {id:15,label:"15. 초과 체중",opts:[{t:"20kg 이상 초과",v:-8},{t:"11~20kg 초과",v:-4},{t:"4~10kg 초과",v:-2},{t:"정상 체중",v:0}]},
+  {id:16,label:"16. 정기 건강검진 (40세 이상 남성)",opts:[{t:"40세 이상 남성이고 매년 건강검진",v:2},{t:"해당 없음",v:0}]}
+];
+
+const sel={};
+
+function getMsg(age){
+  if(age>=90) return "건강 습관이 매우 훌륭합니다! 장수할 가능성이 높아요. 🎉";
+  if(age>=80) return "평균 이상의 건강 수명이 예상됩니다. 👍";
+  if(age>=70) return "생활 습관 개선으로 수명을 늘릴 수 있어요. 💪";
+  return "건강 습관 점검이 필요합니다. 🏥";
+}
+
+function render(){
+  const wrap=document.getElementById('qs');
+  wrap.innerHTML='';
+  qs.forEach(q=>{
+    const sec=document.createElement('div');
+    sec.className='sec';
+    const lbl=document.createElement('span');
+    lbl.className='q-lbl';
+    lbl.textContent=q.label;
+    sec.appendChild(lbl);
+    const opts=document.createElement('div');
+    opts.className='opts';
+    q.opts.forEach(opt=>{
+      const btn=document.createElement('button');
+      const isSel=(sel[q.id]!==undefined && sel[q.id]===opt.v);
+      btn.className='opt-btn'+(isSel?' sel':'');
+      const sign=opt.v>0?'+':'';
+      btn.textContent=opt.t+' ('+(opt.v!==0?sign+opt.v:'0')+'점)';
+      btn.onclick=function(){
+        sel[q.id]=opt.v;
+        update();
+      };
+      opts.appendChild(btn);
+    });
+    sec.appendChild(opts);
+    wrap.appendChild(sec);
+  });
+}
+
+function update(){
+  render();
+  const cnt=Object.keys(sel).length;
+  document.getElementById('acnt').textContent=cnt+' / 16 항목 선택됨';
+  document.getElementById('prog').style.width=Math.round(cnt/16*100)+'%';
+  const total=Object.values(sel).reduce((a,b)=>a+b,0);
+  const age=82+total;
+  const sdEl=document.getElementById('sdisp');
+  sdEl.textContent=(total>=0?'+':'')+total+'점';
+  sdEl.style.color=total>=0?'#185FA5':'#A32D2D';
+  const rageWrap=document.getElementById('rage-wrap');
+  const rmsg=document.getElementById('rmsg');
+  const rpending=document.getElementById('rpending');
+  if(cnt===16){
+    rageWrap.innerHTML='<span class="r-age">'+age+'</span><span class="r-unit">세</span>';
+    rmsg.textContent=getMsg(age);
+    rpending.style.display='none';
+  } else {
+    rageWrap.innerHTML='<span class="r-dash">—</span>';
+    rmsg.textContent='';
+    rpending.style.display='block';
+  }
+}
+
+function resetAll(){
+  for(const k in sel) delete sel[k];
+  update();
+}
+
+update();
+</script>
+</body>
+</html>
